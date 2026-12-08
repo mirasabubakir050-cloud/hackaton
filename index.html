@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EcoAlmaty</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%2339ff88'/></svg>">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{--bg:#05080a;--g:#39ff88;--tx:#e6f2ec;--mu:#7d9488;--gl:rgba(14,22,20,.72);--bd:rgba(57,255,136,.18)}
+*{box-sizing:border-box;margin:0}html,body{height:100%}
+body{background:radial-gradient(900px 500px at 10% -10%,#0b2a1a,transparent),var(--bg);color:var(--tx);font:14px/1.5 Inter,system-ui,sans-serif;display:grid;grid-template-columns:200px 1fr;grid-template-rows:56px 1fr;overflow:hidden}
+.glass{background:var(--gl);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--bd);border-radius:14px}
+header{grid-column:1/3;display:flex;gap:10px;align-items:center;padding:0 14px;border-bottom:1px solid var(--bd)}
+.logo{font-weight:800;letter-spacing:.5px;color:var(--g);text-shadow:0 0 14px var(--g);white-space:nowrap}
+input,select,button{font:inherit;color:var(--tx);background:rgba(255,255,255,.06);border:1px solid var(--bd);border-radius:10px;padding:6px 10px}
+button{cursor:pointer;transition:.2s}button:hover{border-color:var(--g);box-shadow:0 0 10px rgba(57,255,136,.3)}
+#q{flex:1;min-width:60px;max-width:360px}
+nav{padding:12px 8px;display:flex;flex-direction:column;gap:4px;border-right:1px solid var(--bd)}
+nav button{text-align:left;border:0;background:none;padding:10px 12px}
+nav button.on{background:rgba(57,255,136,.12);color:var(--g);box-shadow:inset 3px 0 var(--g)}
+main{position:relative;overflow:hidden}
+.view{position:absolute;inset:0;padding:16px;overflow:auto;display:none;animation:in .35s ease}
+.view.on{display:block}@keyframes in{from{opacity:0;transform:translateY(8px)}}
+#v-map{padding:0}#map{position:absolute;inset:0;background:#0a0f0d}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:#0e1614;color:var(--tx);border:1px solid var(--bd)}
+.glow{filter:drop-shadow(0 0 4px #39ff88)}
+#layers{position:absolute;top:12px;right:12px;z-index:500;padding:10px 12px;display:grid;gap:4px}
+#layers label{display:flex;gap:8px;align-items:center;cursor:pointer}
+#cardsMap{position:absolute;left:12px;bottom:12px;right:12px;z-index:500;display:flex;gap:8px;overflow-x:auto;pointer-events:none}
+#cardsMap .card{pointer-events:auto;min-width:130px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.card{padding:10px 12px;animation:in .5s ease both}.card b{display:block;font-size:22px;color:var(--g)}
+.card small{display:block;color:var(--mu);font-size:11px}
+h2{margin-bottom:10px;color:var(--g)}p{margin:6px 0}.mu{color:var(--mu)}
+.cv{padding:12px;margin:12px 0;height:300px;position:relative}
+.row{padding:8px 12px;margin:6px 0;display:flex;justify-content:space-between;cursor:pointer}
+#chat{display:flex;flex-direction:column;height:100%}#msgs{flex:1;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:6px 0}
+.m{max-width:85%;padding:8px 12px;border-radius:12px;white-space:pre-wrap}.m.u{align-self:flex-end;background:rgba(57,255,136,.18)}.m.a{background:rgba(255,255,255,.07)}
+.dots::after{content:'';animation:d 1s steps(4) infinite}@keyframes d{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}}
+.bar{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.bar input[type=text]{flex:1}
+.sp{width:28px;height:28px;border:3px solid var(--bd);border-top-color:var(--g);border-radius:50%;animation:r .8s linear infinite;margin:20px}@keyframes r{to{transform:rotate(360deg)}}
+@media(max-width:720px){body{grid-template-columns:1fr;grid-template-rows:56px 1fr 52px}header{grid-column:1}
+nav{grid-row:3;flex-direction:row;overflow-x:auto;border:0;border-top:1px solid var(--bd);padding:4px}nav button{white-space:nowrap;padding:6px 10px}
+.logo{font-size:13px}#cardsMap .card b{font-size:17px}}
+</style></head><body>
+<header>
+ <div class="logo">◉ EcoAlmaty</div>
+ <input id="q" data-ph="search" autocomplete="off">
+ <button id="bm" data-i18n="switchmap"></button>
+ <select id="lang"><option value="ru">RU</option><option value="kz">KZ</option><option value="en">EN</option></select>
+</header>
+<nav class="glass" id="nav">
+ <button data-v="map" data-i18n="nav_map"></button><button data-v="air" data-i18n="nav_air"></button>
+ <button data-v="green" data-i18n="nav_green"></button><button data-v="an" data-i18n="nav_an"></button>
+ <button data-v="ai" data-i18n="nav_ai"></button><button data-v="about" data-i18n="nav_about"></button>
+ <button data-v="set" data-i18n="nav_set"></button>
+</nav>
+<main>
+ <section class="view" id="v-map"><div id="map"></div>
+  <div id="layers" class="glass">
+   <label><input type="radio" name="bm" value="sat" checked><span data-i18n="sat"></span></label>
+   <label><input type="radio" name="bm" value="str"><span data-i18n="streets"></span></label>
+   <label><input type="checkbox" id="l-green" checked><span data-i18n="green"></span></label>
+   <label><input type="checkbox" id="l-pol"><span data-i18n="pollution"></span></label>
+   <label><input type="checkbox" id="l-sen"><span data-i18n="sensors"></span></label>
+   <button id="fs" data-i18n="fullscreen"></button><small id="gstat" class="mu"></small>
+  </div>
+  <div id="cardsMap"></div>
+ </section>
+ <section class="view" id="v-air"><h2 data-i18n="nav_air"></h2><div class="cards" id="cardsAir"></div><div id="stlist"></div></section>
+ <section class="view" id="v-green"><h2 data-i18n="nav_green"></h2><p class="mu" data-i18n="green_src"></p><div id="glist"></div></section>
+ <section class="view" id="v-an"><h2 data-i18n="nav_an"></h2><p class="mu" id="anmeta"></p>
+  <div class="cv glass"><canvas id="c1"></canvas></div><div class="cv glass"><canvas id="c2"></canvas></div><div class="cv glass"><canvas id="c3"></canvas></div></section>
+ <section class="view" id="v-ai"><div id="chat"><h2>EcoAI</h2>
+  <div class="bar"><select id="prov"></select><input type="text" id="model" data-ph="model"><button id="clr" data-i18n="clear"></button></div>
+  <div class="bar" id="quick"></div><div id="msgs"></div>
+  <div class="bar"><input type="text" id="inp" data-ph="ask"><button id="send" data-i18n="send"></button></div></div></section>
+ <section class="view" id="v-about"><h2 data-i18n="nav_about"></h2><p data-i18n="about_txt"></p><p class="mu" data-i18n="sources_txt"></p>
+  <p>Open-Meteo (CAMS) · OpenStreetMap / Overpass / Nominatim · Esri World Imagery · OpenAQ · Leaflet · Chart.js</p></section>
+ <section class="view" id="v-set"><h2 data-i18n="nav_set"></h2><p data-i18n="set_txt"></p><div class="bar"><button id="reload" data-i18n="reload"></button></div></section>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+const I={
+ru:{nav_map:'Карта',nav_air:'Качество воздуха',nav_green:'Зелёные зоны',nav_an:'Аналитика',nav_ai:'ИИ-ассистент',nav_about:'О проекте',nav_set:'Настройки',search:'Поиск по городу…',switchmap:'Спутник / Улицы',sat:'Спутник',streets:'Улицы',green:'Зелёные зоны',pollution:'Загрязнение воздуха',sensors:'Датчики качества воздуха',fullscreen:'Полный экран',aqi:'AQI (US)',pm25:'PM2.5',pm10:'PM10',temp:'Температура',hum:'Влажность',wind:'Ветер',stations:'Станции мониторинга',src:'Источник',upd:'Обновлено',nodata:'нет данных',src_air:'Open-Meteo / CAMS (модель)',src_wx:'Open-Meteo',src_st:'OpenAQ',st_off:'Станции не подключены (нет OPENAQ_API_KEY) — измерений нет.',loading:'Загрузка…',green_src:'Полигоны OpenStreetMap (Overpass API). Площадь — расчётная.',gcount:'Территорий',area:'Площадь',unnamed:'Без названия',clear:'Очистить',send:'Отправить',ask:'Спросите об экологии Алматы…',model:'Модель (необязательно)',thinking:'Генерация',noai:'ИИ не подключён: на сервере не задан ни один API-ключ. См. README.',q1:'Что такое PM2.5?',q2:'Какой сейчас воздух в Алматы?',q3:'Как улучшить экологию города?',pol_t:'Загрязнение (PM2.5, модель CAMS)',pol_hi:'повышенное',pol_mid:'умеренное',pol_lo:'чистое',an_aqi:'AQI, последние 5 дней',an_pm:'PM2.5 и PM10, µg/m³',an_dist:'PM2.5 по районам, µg/m³ (точки приблизительно по центрам районов)',period:'Период',unit:'Ед.',about_txt:'EcoAlmaty — платформа для мониторинга воздуха и зелёных зон Алматы. Все цифры — реальные данные из открытых источников; при отсутствии данных это указывается.',sources_txt:'Важно: данные Open-Meteo — модельные (CAMS), а не показания датчиков. Измерения станций — только через OpenAQ.',set_txt:'Язык выбирается вверху (RU / KZ / EN). Выбор запоминается в браузере.',reload:'Обновить данные',err:'Ошибка',notfound:'Не найдено',sensor_t:'Станция'},
+kz:{nav_map:'Карта',nav_air:'Ауа сапасы',nav_green:'Жасыл аймақтар',nav_an:'Талдау',nav_ai:'ЖИ-көмекші',nav_about:'Жоба туралы',nav_set:'Баптаулар',search:'Қала бойынша іздеу…',switchmap:'Спутник / Көшелер',sat:'Спутник',streets:'Көшелер',green:'Жасыл аймақтар',pollution:'Ауаның ластануы',sensors:'Ауа сапасы датчиктері',fullscreen:'Толық экран',aqi:'AQI (US)',pm25:'PM2.5',pm10:'PM10',temp:'Температура',hum:'Ылғалдылық',wind:'Жел',stations:'Мониторинг станциялары',src:'Дереккөз',upd:'Жаңартылды',nodata:'дерек жоқ',src_air:'Open-Meteo / CAMS (модель)',src_wx:'Open-Meteo',src_st:'OpenAQ',st_off:'Станциялар қосылмаған (OPENAQ_API_KEY жоқ) — өлшеулер жоқ.',loading:'Жүктелуде…',green_src:'OpenStreetMap полигондары (Overpass API). Ауданы — есептік.',gcount:'Аумақтар',area:'Ауданы',unnamed:'Атауы жоқ',clear:'Тазалау',send:'Жіберу',ask:'Алматы экологиясы туралы сұраңыз…',model:'Модель (міндетті емес)',thinking:'Жауап жасалуда',noai:'ЖИ қосылмаған: серверде API-кілт берілмеген. README қараңыз.',q1:'PM2.5 дегеніміз не?',q2:'Алматыда қазір ауа қандай?',q3:'Қала экологиясын қалай жақсартуға болады?',pol_t:'Ластану (PM2.5, CAMS моделі)',pol_hi:'жоғары',pol_mid:'орташа',pol_lo:'таза',an_aqi:'AQI, соңғы 5 күн',an_pm:'PM2.5 және PM10, µg/m³',an_dist:'Аудандар бойынша PM2.5, µg/m³ (нүктелер аудан орталықтарына шамамен)',period:'Кезең',unit:'Бірл.',about_txt:'EcoAlmaty — Алматының ауасы мен жасыл аймақтарын бақылау платформасы. Барлық сандар ашық дереккөздерден алынған нақты деректер; дерек болмаса, бұл көрсетіледі.',sources_txt:'Маңызды: Open-Meteo деректері — модель (CAMS), датчик көрсеткіштері емес. Станция өлшеулері тек OpenAQ арқылы.',set_txt:'Тіл жоғарыда таңдалады (RU / KZ / EN). Таңдау браузерде сақталады.',reload:'Деректерді жаңарту',err:'Қате',notfound:'Табылмады',sensor_t:'Станция'},
+en:{nav_map:'Map',nav_air:'Air quality',nav_green:'Green zones',nav_an:'Analytics',nav_ai:'AI assistant',nav_about:'About',nav_set:'Settings',search:'Search the city…',switchmap:'Satellite / Streets',sat:'Satellite',streets:'Streets',green:'Green zones',pollution:'Air pollution',sensors:'Air quality sensors',fullscreen:'Fullscreen',aqi:'AQI (US)',pm25:'PM2.5',pm10:'PM10',temp:'Temperature',hum:'Humidity',wind:'Wind',stations:'Monitoring stations',src:'Source',upd:'Updated',nodata:'no data',src_air:'Open-Meteo / CAMS (model)',src_wx:'Open-Meteo',src_st:'OpenAQ',st_off:'Stations not connected (no OPENAQ_API_KEY) — no measurements.',loading:'Loading…',green_src:'OpenStreetMap polygons (Overpass API). Area is computed.',gcount:'Areas',area:'Area',unnamed:'Unnamed',clear:'Clear',send:'Send',ask:'Ask about Almaty ecology…',model:'Model (optional)',thinking:'Generating',noai:'AI is not connected: no API key is set on the server. See README.',q1:'What is PM2.5?',q2:'How is the air in Almaty now?',q3:'How can the city’s ecology be improved?',pol_t:'Pollution (PM2.5, CAMS model)',pol_hi:'elevated',pol_mid:'moderate',pol_lo:'clean',an_aqi:'AQI, last 5 days',an_pm:'PM2.5 and PM10, µg/m³',an_dist:'PM2.5 by district, µg/m³ (points approximate to district centres)',period:'Period',unit:'Unit',about_txt:'EcoAlmaty monitors air quality and green zones in Almaty. All figures are real data from open sources; missing data is stated as such.',sources_txt:'Note: Open-Meteo values are modelled (CAMS), not sensor readings. Station measurements come only via OpenAQ.',set_txt:'Language is chosen at the top (RU / KZ / EN) and remembered in the browser.',reload:'Reload data',err:'Error',notfound:'Not found',sensor_t:'Station'}};
+let lang=localStorage.lang||'ru';const t=k=>(I[lang]||I.en)[k]||I.en[k]||k;
+const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const S={air:null,wx:null,st:null,stOff:false,greens:[],dist:null,hist:null};
+const fmt=(v,u='')=>v==null?t('nodata'):v+u;
+function apply(){document.documentElement.lang=lang==='kz'?'kk':lang;
+ document.querySelectorAll('[data-i18n]').forEach(e=>e.textContent=t(e.dataset.i18n));
+ document.querySelectorAll('[data-ph]').forEach(e=>e.placeholder=t(e.dataset.ph));
+ $('#quick').innerHTML=['q1','q2','q3'].map(k=>`<button data-q="${k}">${esc(t(k))}</button>`).join('');
+ cards();glist();stlist();charts();drawPol();drawSen();aiStatus();}
+// ---------- map ----------
+const map=L.map('map',{zoomControl:true}).setView([43.238,76.93],11);
+const base={sat:L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Esri World Imagery'}),
+ str:L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'})};
+let cur='sat';base.sat.addTo(map);
+function setBase(k){map.removeLayer(base[cur]);cur=k;base[k].addTo(map).bringToBack();document.querySelector(`[name=bm][value=${k}]`).checked=true}
+document.querySelectorAll('[name=bm]').forEach(r=>r.onchange=()=>setBase(r.value));
+$('#bm').onclick=()=>setBase(cur==='sat'?'str':'sat');
+$('#fs').onclick=()=>{const e=$('#v-map');document.fullscreenElement?document.exitFullscreen():e.requestFullscreen?.()};
+document.addEventListener('fullscreenchange',()=>setTimeout(()=>map.invalidateSize(),200));
+const gL=L.layerGroup().addTo(map),pL=L.layerGroup(),sL=L.layerGroup();
+$('#l-green').onchange=e=>e.target.checked?gL.addTo(map):map.removeLayer(gL);
+$('#l-pol').onchange=e=>e.target.checked?pL.addTo(map):map.removeLayer(pL);
+$('#l-sen').onchange=e=>e.target.checked?sL.addTo(map):map.removeLayer(sL);
+function showView(v){document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));
+ document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));if(v==='map')setTimeout(()=>map.invalidateSize(),50);if(v==='an')charts()}
+$('#nav').onclick=e=>{const v=e.target.dataset?.v;if(v)showView(v)};
+async function j(u,o){const r=await fetch(u,o);if(!r.ok)throw new Error(r.status);return r.json()}
+// ---------- data ----------
+const DIST={Alatau:[43.35,76.87],Almaly:[43.255,76.92],Auezov:[43.22,76.85],Bostandyk:[43.22,76.93],Jetysu:[43.30,76.94],Medeu:[43.2,76.96],Nauryzbay:[43.2,76.78],Turksib:[43.34,76.99]};
+const col=v=>v==null?'#888':v<=15?'#39ff88':v<=35?'#ffd23f':'#ff4d4d';
+async function load(){
+ const tz='&timezone=Asia%2FAlmaty';
+ j(`https://api.open-meteo.com/v1/forecast?latitude=43.238&longitude=76.945&current=temperature_2m,relative_humidity_2m,wind_speed_10m&wind_speed_unit=ms${tz}`).then(d=>{S.wx=d.current;cards()}).catch(()=>{});
+ j(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=43.238&longitude=76.945&current=us_aqi,pm10,pm2_5&hourly=us_aqi,pm10,pm2_5&past_days=5&forecast_days=1${tz}`).then(d=>{S.air=d.current;S.hist=d.hourly;cards();charts()}).catch(()=>{});
+ const ks=Object.keys(DIST);
+ j(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${ks.map(k=>DIST[k][0])}&longitude=${ks.map(k=>DIST[k][1])}&current=pm2_5${tz}`).then(d=>{S.dist=ks.map((k,i)=>({k,lat:DIST[k][0],lon:DIST[k][1],v:(d[i]||d).current?.pm2_5,t:(d[i]||d).current?.time}));drawPol();charts()}).catch(()=>{});
+ fetch('/api/stations').then(async r=>{if(r.status===503){S.stOff=true;S.st=[]}else if(r.ok)S.st=(await r.json()).stations;else S.st=[];cards();stlist();drawSen()}).catch(()=>{S.st=[];S.stOff=true;cards()});
+ loadGreen();
+}
+function card(l,v,u,s,tm){return `<div class="glass card"><small>${esc(l)}</small><b>${esc(v==null?'—':v)}<small style="display:inline"> ${v==null?'':u}</small></b><small>${esc(t('src'))}: ${esc(s)}</small><small>${esc(t('upd'))}: ${esc(tm||t('nodata'))}</small></div>`}
+function cards(){const a=S.air||{},w=S.wx||{};
+ const h=card(t('aqi'),a.us_aqi,'',t('src_air'),a.time)+card(t('pm25'),a.pm2_5,'µg/m³',t('src_air'),a.time)+card(t('pm10'),a.pm10,'µg/m³',t('src_air'),a.time)+
+ card(t('temp'),w.temperature_2m,'°C',t('src_wx'),w.time)+card(t('hum'),w.relative_humidity_2m,'%',t('src_wx'),w.time)+card(t('wind'),w.wind_speed_10m,'m/s',t('src_wx'),w.time)+
+ card(t('stations'),S.st?S.st.length:null,'',t('src_st'),S.st?new Date().toLocaleString():null);
+ $('#cardsMap').innerHTML=h;$('#cardsAir').innerHTML=h}
+function drawPol(){pL.clearLayers();(S.dist||[]).forEach(d=>{const lv=d.v==null?t('nodata'):d.v>35?t('pol_hi'):d.v>15?t('pol_mid'):t('pol_lo');
+ L.circle([d.lat,d.lon],{radius:2200,color:col(d.v),fillColor:col(d.v),fillOpacity:.3,weight:1}).bindPopup(`<b>${esc(d.k)}</b><br>${esc(t('pol_t'))}: ${esc(fmt(d.v,' µg/m³'))} (${esc(lv)})<br>${esc(t('src'))}: ${esc(t('src_air'))}<br>${esc(d.t||'')}`).addTo(pL)})}
+function drawSen(){sL.clearLayers();(S.st||[]).forEach(s=>L.circleMarker([s.lat,s.lon],{radius:7,color:'#fff',weight:1,fillColor:col(s.values.pm25),fillOpacity:1})
+ .bindPopup(`<b>${esc(s.name)}</b><br>`+Object.entries(s.values).map(([k,v])=>`${esc(k)}: ${esc(v)}`).join('<br>')+`<br>${esc(t('src'))}: OpenAQ<br>${esc(s.time||'')}`).addTo(sL))}
+function stlist(){$('#stlist').innerHTML=S.stOff?`<p class="mu">${esc(t('st_off'))}</p>`:(S.st||[]).map(s=>`<div class="glass row"><span>${esc(s.name)}</span><span class="mu">${esc(Object.entries(s.values).map(([k,v])=>k+' '+v).join(' · ')||t('nodata'))}</span></div>`).join('')}
+// green zones from OSM
+const area=g=>{const r=Math.PI/180*6371000,c=Math.cos(43.24*Math.PI/180);let a=0;for(let i=0;i<g.length;i++){const p=g[i],q=g[(i+1)%g.length];a+=(p.lon*c*q.lat-q.lon*c*p.lat)}return Math.abs(a)/2*r*r};
+async function loadGreen(){$('#gstat').textContent=t('loading');
+ const b='43.12,76.72,43.45,77.12',q=`[out:json][timeout:60];(way["leisure"~"^(park|garden)$"](${b});way["landuse"~"^(forest|recreation_ground)$"](${b});way["natural"="wood"](${b}););out tags geom;`;
+ try{const d=await j('https://overpass-api.de/api/interpreter',{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'}});
+  gL.clearLayers();S.greens=d.elements.filter(e=>e.geometry&&e.geometry.length>3).map(e=>({id:e.id,name:e.tags['name:'+(lang==='kz'?'kk':lang)]||e.tags.name||'',tags:e.tags,g:e.geometry,a:area(e.geometry)}));
+  S.greens.forEach(z=>{const p=L.polygon(z.g.map(p=>[p.lat,p.lon]),{color:'#39ff88',weight:2,fillColor:'#39ff88',fillOpacity:.45,className:'glow'}).addTo(gL);z.p=p;
+   p.bindPopup(()=>`<b>${esc(z.name||t('unnamed'))}</b><br>${esc(t('area'))}: ${(z.a/10000).toFixed(1)} ha<br>${esc(Object.entries({leisure:z.tags.leisure,landuse:z.tags.landuse,natural:z.tags.natural}).filter(x=>x[1]).map(x=>x.join('=')).join(', '))}<br>${esc(t('src'))}: OpenStreetMap`)});
+  $('#gstat').textContent=`${t('gcount')}: ${S.greens.length}`;glist()}
+ catch(e){$('#gstat').textContent=t('err')+': Overpass'}}
+function glist(){const l=[...S.greens].sort((a,b)=>b.a-a.a).slice(0,60);
+ $('#glist').innerHTML=`<p>${esc(t('gcount'))}: ${S.greens.length}</p>`+l.map((z,i)=>`<div class="glass row" data-i="${S.greens.indexOf(z)}"><span>${esc(z.name||t('unnamed'))}</span><span class="mu">${(z.a/10000).toFixed(1)} ha</span></div>`).join('')}
+$('#glist').onclick=e=>{const r=e.target.closest('[data-i]');if(!r)return;const z=S.greens[r.dataset.i];showView('map');setTimeout(()=>{map.fitBounds(z.p.getBounds());z.p.openPopup()},120)};
+// search
+$('#q').onkeydown=async e=>{if(e.key!=='Enter')return;try{const r=await j('https://nominatim.openstreetmap.org/search?format=json&limit=1&viewbox=76.72,43.45,77.12,43.12&q='+encodeURIComponent($('#q').value+' Almaty'));
+ if(!r[0])return alert(t('notfound'));showView('map');map.flyTo([+r[0].lat,+r[0].lon],16)}catch{alert(t('err'))}};
+// charts
+const CH={};function mk(id,cfg){CH[id]?.destroy();CH[id]=new Chart($(id),cfg)}
+function charts(){if(!window.Chart)return;const h=S.hist;
+ if(h){const L2=h.time.map(x=>x.slice(5).replace('T',' ')),st=Math.max(0,h.time.length-24*6);
+  $('#anmeta').textContent=`${t('period')}: ${h.time[0]} — ${h.time[h.time.length-1]} · ${t('src')}: ${t('src_air')}`;
+  const o={maintainAspectRatio:false,pointRadius:0,borderWidth:2,scales:{x:{ticks:{maxTicksLimit:8,color:'#7d9488'}},y:{ticks:{color:'#7d9488'},grid:{color:'rgba(255,255,255,.06)'}}},plugins:{legend:{labels:{color:'#e6f2ec'}}}};
+  mk('#c1',{type:'line',data:{labels:L2,datasets:[{label:t('an_aqi'),data:h.us_aqi,borderColor:'#39ff88',tension:.3}]},options:o});
+  mk('#c2',{type:'line',data:{labels:L2,datasets:[{label:'PM2.5',data:h.pm2_5,borderColor:'#39ff88',tension:.3},{label:'PM10',data:h.pm10,borderColor:'#ffd23f',tension:.3}]},options:{...o,plugins:{legend:{labels:{color:'#e6f2ec'}},title:{display:true,text:t('an_pm'),color:'#7d9488'}}}})}
+ if(S.dist)mk('#c3',{type:'bar',data:{labels:S.dist.map(d=>d.k),datasets:[{label:t('an_dist'),data:S.dist.map(d=>d.v),backgroundColor:S.dist.map(d=>col(d.v)+'aa'),borderColor:S.dist.map(d=>col(d.v)),borderWidth:1}]},options:{maintainAspectRatio:false,scales:{x:{ticks:{color:'#7d9488'}},y:{ticks:{color:'#7d9488'}}},plugins:{legend:{labels:{color:'#e6f2ec'}}}}})}
+// ---------- AI ----------
+let cfg=null,hist=[];
+async function aiInit(){try{cfg=(await j('/api/chat')).providers}catch{cfg=null}
+ $('#prov').innerHTML=Object.keys(cfg||{gemini:0,openai:0,anthropic:0,groq:0,openrouter:0}).map(p=>`<option value="${p}">${p}${cfg&&cfg[p].enabled?'':' ✗'}</option>`).join('');
+ const en=cfg&&Object.keys(cfg).find(p=>cfg[p].enabled);if(en)$('#prov').value=en;provCh();aiStatus()}
+function provCh(){$('#model').placeholder=cfg?.[$('#prov').value]?.model||t('model')}
+$('#prov').onchange=provCh;
+function aiStatus(){if(!$('#msgs').children.length&&!(cfg&&Object.values(cfg).some(p=>p.enabled)))add('a',t('noai'),'noai')}
+function add(r,x,id){const d=document.createElement('div');d.className='m '+(r==='user'||r==='u'?'u':'a');d.textContent=x;if(id)d.dataset.k=id;$('#msgs').appendChild(d);d.scrollIntoView();return d}
+function ctx(){const a=S.air||{},w=S.wx||{};return `Source: Open-Meteo/CAMS model (not sensors), time ${a.time||'n/a'}. AQI(US): ${a.us_aqi??'n/a'}; PM2.5: ${a.pm2_5??'n/a'}; PM10: ${a.pm10??'n/a'} µg/m³. Temp: ${w.temperature_2m??'n/a'}°C; humidity: ${w.relative_humidity_2m??'n/a'}%; wind: ${w.wind_speed_10m??'n/a'} m/s. Monitoring stations (OpenAQ): ${S.st?S.st.length:'n/a'}. District PM2.5: ${S.dist?S.dist.map(d=>d.k+' '+(d.v??'n/a')).join(', '):'n/a'}. OSM green areas mapped: ${S.greens.length}.`}
+async function send(txt){txt=(txt||$('#inp').value).trim();if(!txt)return;$('#inp').value='';
+ $('#msgs').querySelector('[data-k=noai]')?.remove();add('u',txt);hist.push({role:'user',content:txt});
+ const w=add('a',t('thinking'));w.classList.add('dots');
+ try{const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:$('#prov').value,model:$('#model').value||undefined,lang,messages:hist,context:ctx()})});
+  const d=await r.json();w.classList.remove('dots');
+  if(!r.ok){w.textContent=d.error==='not_configured'?t('noai'):t('err')+': '+d.error;hist.pop();return}
+  w.textContent=d.text||t('nodata');hist.push({role:'assistant',content:d.text})}
+ catch(e){w.classList.remove('dots');w.textContent=t('err')+': '+e.message;hist.pop()}}
+$('#send').onclick=()=>send();$('#inp').onkeydown=e=>{if(e.key==='Enter')send()};
+$('#quick').onclick=e=>{const k=e.target.dataset?.q;if(k)send(t(k))};
+$('#clr').onclick=()=>{hist=[];$('#msgs').innerHTML='';aiStatus()};
+$('#reload').onclick=()=>{load();showView('map')};
+$('#lang').value=lang;$('#lang').onchange=e=>{lang=e.target.value;localStorage.lang=lang;apply();if(S.greens.length)loadGreen();provCh()};
+showView('map');apply();load();aiInit();
+</script></body></html>
